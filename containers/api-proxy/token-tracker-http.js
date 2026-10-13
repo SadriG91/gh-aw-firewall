@@ -305,8 +305,9 @@ function extractUsageFromTrackedState(state) {
  * @param {object|undefined} params.budgetResult
  * @param {{ type: string, threshold: number }|undefined} [params.steering]
  * @param {object|undefined} [params.modelFallback] - Ordered-fallback details when the request was served by a fallback model
+ * @param {string|undefined} [params.litellmCallId] - Validated upstream LiteLLM call ID
  */
-function buildAndWriteTokenRecord(normalized, { requestId, provider, model, reqPath, status, streaming, duration, responseBytes, billingInfo, initiatorSent, budgetResult, purpose, steering, modelFallback, requestedEndpoint, upstreamEndpoint }) {
+function buildAndWriteTokenRecord(normalized, { requestId, provider, model, reqPath, status, streaming, duration, responseBytes, billingInfo, initiatorSent, budgetResult, purpose, steering, modelFallback, requestedEndpoint, upstreamEndpoint, litellmCallId }) {
   const record = buildTokenUsageRecord(normalized, {
     requestId,
     provider,
@@ -320,6 +321,7 @@ function buildAndWriteTokenRecord(normalized, { requestId, provider, model, reqP
     steering,
     requestedEndpoint,
     upstreamEndpoint,
+    litellmCallId,
   });
 
   // Include billing/quota info when available (Copilot PRU tracking)
@@ -467,6 +469,14 @@ function finalizeHttpTracking(state, proxyRes, opts) {
   incrementTokenMetrics(metricsRef, provider, normalized);
 
   // Build log record and persist
+  // Keep the gateway's call ID separate from AWF's request ID. Read only this
+  // allowlisted header; never serialize arbitrary upstream response headers.
+  // Reject ambiguous or unsafe values rather than truncating correlation IDs.
+  const rawCallId = proxyRes.headers && proxyRes.headers['x-litellm-call-id'];
+  const litellmCallId = typeof rawCallId === 'string'
+    && rawCallId === rawCallId.trim()
+    && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(rawCallId)
+    ? rawCallId : undefined;
   buildAndWriteTokenRecord(normalized, {
     requestId,
     provider,
@@ -484,6 +494,7 @@ function finalizeHttpTracking(state, proxyRes, opts) {
     modelFallback,
     requestedEndpoint,
     upstreamEndpoint,
+    litellmCallId,
   });
 
   if (typeof onSpanEnd === 'function') onSpanEnd(proxyRes.statusCode);

@@ -17,6 +17,7 @@ const OMITTED_RESPONSE_HEADERS = new Set([
 ]);
 const SENSITIVE_FIELD_NAME = '(?:api[_-]?key|authorization|proxy-authorization|cookie|set-cookie|(?:access|refresh|id|identity|session)[_-]?token|token|(?:client[_-]?)?secret|password|credential|private[_-]?key)';
 const REQUEST_ID_HEADER_PATTERNS = [
+  /^x-litellm-call-id$/i,
   /request-id$/i,
   /requestid$/i,
   /correlation-id$/i,

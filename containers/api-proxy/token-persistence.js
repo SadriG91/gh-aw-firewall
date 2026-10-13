@@ -241,13 +241,14 @@ function validateTokenUsageRecord(record) {
 function buildTokenUsageRecord(normalized, opts) {
   const {
     requestId, provider, model, reqPath, status, streaming, duration, responseBytes, purpose,
-    requestedEndpoint, upstreamEndpoint, steering,
+    requestedEndpoint, upstreamEndpoint, steering, litellmCallId,
   } = opts;
   return {
     _schema: TOKEN_USAGE_SCHEMA,
     timestamp: new Date().toISOString(),
     event: 'token_usage',
     request_id: requestId,
+    ...(litellmCallId ? { litellm_call_id: litellmCallId } : {}),
     provider,
     model: model || 'unknown',
     path: reqPath,

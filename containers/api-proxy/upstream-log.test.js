@@ -181,6 +181,7 @@ describe('upstream-log', () => {
       responseHeaders: {
         'content-type': 'application/json',
         'x-request-id': 'upstream-123',
+        'x-litellm-call-id': 'gateway-456',
         authorization: '******',
         cookie: 'session=secret',
         'api-key': 'azure-secret',
@@ -200,7 +201,7 @@ describe('upstream-log', () => {
         'content-type': 'application/json',
         'x-request-id': 'upstream-123',
       }),
-      upstream_request_ids: { 'x-request-id': 'upstream-123' },
+      upstream_request_ids: { 'x-request-id': 'upstream-123', 'x-litellm-call-id': 'gateway-456' },
     }));
     const [, , fields] = logRequest.mock.calls[0];
     expect(fields.response_headers.authorization).toBeUndefined();

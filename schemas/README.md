@@ -31,6 +31,26 @@ Every JSONL record includes a `_schema` field that identifies the record type an
 
 The `_schema` field uses the pattern `<type>/v<semver>`. Consumers should use a prefix match (`_schema.startsWith("audit/")`) rather than an exact match to handle future versions gracefully.
 
+## LiteLLM request correlation
+
+When an HTTP upstream returns `x-litellm-call-id`, its validated value is
+preserved as the optional `litellm_call_id` field in `token-usage.jsonl`.
+This covers successful JSON and SSE responses with extracted token usage,
+including OpenAI Responses streams. The field is omitted when the header is
+absent, ambiguous, over 256 characters, or contains characters outside
+`A-Za-z0-9._:-` (the first character must be alphanumeric).
+
+`request_id` remains AWF's local request identifier. Query LiteLLM's completed
+spend logs using `litellm_call_id`, with separately authorized reporting access;
+do not assume the two IDs are interchangeable. Header cost values are not
+recorded as final cost because a streaming request may not be fully billed
+until it finishes. A missing spend row means pending or unavailable, not zero.
+
+Non-2xx responses remain in the upstream error diagnostics rather than the
+token usage log; their `upstream_request_ids` also includes
+`x-litellm-call-id` when supplied. Responses without extracted usage and
+WebSocket sessions do not gain a token usage correlation field.
+
 ## Release download URLs
 
 Each release publishes all schemas as release assets:

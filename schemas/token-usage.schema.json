@@ -41,6 +41,13 @@
       "type": "string",
       "description": "Unique identifier for this API request (UUID or provider-assigned ID)."
     },
+    "litellm_call_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "description": "LiteLLM gateway call ID from the upstream x-litellm-call-id response header. Present only for completed HTTP responses with token usage and a valid header. Distinct from AWF's request_id; use this ID to reconcile completed gateway spend logs."
+    },
     "provider": {
       "type": "string",
       "enum": [
