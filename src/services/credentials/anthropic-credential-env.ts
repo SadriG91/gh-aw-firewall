@@ -7,11 +7,24 @@ interface AnthropicCredentialEnvParams {
   proxyIp: string;
 }
 
+/**
+ * Azure Entra OIDC for an Entra-protected Anthropic Messages endpoint. The sidecar
+ * binds cloud OIDC tokens only to an explicitly configured upstream, so the
+ * Anthropic route is enabled only when ANTHROPIC_API_TARGET names one.
+ */
+export function isAnthropicAzureOidcConfigured(config: WrapperConfig): boolean {
+  return getLowerCaseProcessEnvValue('AWF_AUTH_TYPE') === 'github-oidc'
+    && getLowerCaseProcessEnvValue('AWF_AUTH_PROVIDER') === 'azure'
+    && !!getLowerCaseProcessEnvValue('AWF_AUTH_AZURE_TENANT_ID')
+    && !!getLowerCaseProcessEnvValue('AWF_AUTH_AZURE_CLIENT_ID')
+    && !!config.anthropicApiTarget?.trim();
+}
+
 function shouldProxyAnthropic(config: WrapperConfig): boolean {
   const normalizedAuthType = getLowerCaseProcessEnvValue('AWF_AUTH_TYPE') || '';
   const normalizedAuthProvider = getLowerCaseProcessEnvValue('AWF_AUTH_PROVIDER') || '';
   return Boolean(config.anthropicApiKey || (normalizedAuthType === 'github-oidc' && normalizedAuthProvider === 'anthropic') ||
-    isDatabricksAdapterConfigured(config, 'anthropic'));
+    isAnthropicAzureOidcConfigured(config) || isDatabricksAdapterConfigured(config, 'anthropic'));
 }
 
 export function buildAnthropicCredentialEnv(params: AnthropicCredentialEnvParams): Record<string, string> {

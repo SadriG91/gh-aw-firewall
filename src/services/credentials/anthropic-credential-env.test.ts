@@ -7,7 +7,7 @@ jest.mock('../../env-utils', () => ({
   getConfigEnvValue: jest.fn(),
 }));
 
-import { buildAnthropicCredentialEnv } from './anthropic-credential-env';
+import { buildAnthropicCredentialEnv, isAnthropicAzureOidcConfigured } from './anthropic-credential-env';
 import type { WrapperConfig } from '../../types';
 import { getLowerCaseProcessEnvValue } from '../../env-utils';
 
@@ -85,5 +85,43 @@ describe('buildAnthropicCredentialEnv', () => {
     const config = { ...baseConfig, anthropicApiKey: 'sk-ant-test' } as WrapperConfig;
     const result = buildAnthropicCredentialEnv({ config, proxyIp });
     expect(result.ANTHROPIC_BASE_URL).toMatch(/:10001$/);
+  });
+});
+
+describe('Anthropic Azure Entra OIDC routing', () => {
+  const azureEnv = (overrides: Record<string, string> = {}) => {
+    const values = new Map(Object.entries({
+      AWF_AUTH_TYPE: 'github-oidc',
+      AWF_AUTH_PROVIDER: 'azure',
+      AWF_AUTH_AZURE_TENANT_ID: 'tenant',
+      AWF_AUTH_AZURE_CLIENT_ID: 'client',
+      ...overrides,
+    }));
+    return (key: string) => values.get(key) ?? '';
+  };
+  const gatewayConfig = { anthropicApiTarget: 'gateway.example.com' } as WrapperConfig;
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('routes Claude through the sidecar for Azure OIDC with an explicit target', () => {
+    mockGetLowerCaseProcessEnvValue.mockImplementation(azureEnv());
+    expect(isAnthropicAzureOidcConfigured(gatewayConfig)).toBe(true);
+    const result = buildAnthropicCredentialEnv({ config: gatewayConfig, proxyIp });
+    expect(result.ANTHROPIC_BASE_URL).toBe(`http://${proxyIp}:10001`);
+    expect(result.ANTHROPIC_AUTH_TOKEN).toMatch(/^sk-ant-/);
+  });
+
+  it.each([
+    ['no explicit Anthropic target', azureEnv(), {} as WrapperConfig],
+    ['missing tenant ID', azureEnv({ AWF_AUTH_AZURE_TENANT_ID: '' }), gatewayConfig],
+    ['missing client ID', azureEnv({ AWF_AUTH_AZURE_CLIENT_ID: '' }), gatewayConfig],
+    ['another cloud provider', azureEnv({ AWF_AUTH_PROVIDER: 'gcp' }), gatewayConfig],
+    ['static auth type', azureEnv({ AWF_AUTH_TYPE: 'static' }), gatewayConfig],
+  ])('leaves the Anthropic route off with %s', (_name, env, config) => {
+    mockGetLowerCaseProcessEnvValue.mockImplementation(env);
+    expect(isAnthropicAzureOidcConfigured(config)).toBe(false);
+    expect(buildAnthropicCredentialEnv({ config, proxyIp })).toEqual({});
   });
 });

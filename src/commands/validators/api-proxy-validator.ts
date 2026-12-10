@@ -16,6 +16,7 @@ import { selectHarness } from '../../model-information-contract/harness-observat
 import type { EligibilityInput } from '../../model-information-contract/eligibility';
 import { supportsDockerHarnessObservation } from '../../docker-harness-observation';
 import { resolveDatabricksOidcHost } from '../../api-proxy-config-validation';
+import { isAnthropicAzureOidcConfigured } from '../../services/credentials/anthropic-credential-env';
 
 /**
  * Validates and logs the API proxy configuration.  Emits warnings for missing
@@ -38,6 +39,7 @@ export function validateApiProxyOptions(
   const hasAnthropicWif =
     getLowerCaseProcessEnvValue('AWF_AUTH_TYPE') === 'github-oidc' &&
     getLowerCaseProcessEnvValue('AWF_AUTH_PROVIDER') === 'anthropic';
+  const hasAnthropicAzureOidc = isAnthropicAzureOidcConfigured(config);
   const hasDatabricksOidc = !!resolveDatabricksOidcHost(config);
   const apiProxyValidation = validateApiProxyConfig(
     config.enableApiProxy || false,
@@ -45,7 +47,7 @@ export function validateApiProxyOptions(
     !!config.anthropicApiKey,
     !!config.copilotGithubToken || copilotByokDirect || config.copilotTokenBroker === true,
     !!config.geminiApiKey,
-    hasAnthropicWif,
+    hasAnthropicWif || hasAnthropicAzureOidc,
     !!config.googleApiKey,
     hasDatabricksOidc,
   );
@@ -61,7 +63,9 @@ export function validateApiProxyOptions(
       ? 'true'
       : hasAnthropicWif
         ? 'true (wif)'
-        : 'false';
+        : hasAnthropicAzureOidc
+          ? 'true (azure-oidc)'
+          : 'false';
     logger.info(
       `API proxy enabled: OpenAI=${!!config.openaiApiKey}, Anthropic=${anthropicStatus}, Copilot=${copilotStatus}, Gemini=${!!config.geminiApiKey}, Vertex=${!!config.googleApiKey}`,
     );
