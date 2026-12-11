@@ -2,6 +2,7 @@ import { CLI_PROXY_CONTAINER_NAME } from '../constants';
 import { SQUID_PORT } from '../config/network-policy';
 import { assignImageSource } from '../image-tag';
 import { getSafeHostGid, getSafeHostUid } from '../host-identity';
+import { sidecarUser } from '../docker-rootless';
 import { logger } from '../logger';
 import { WrapperConfig, CLI_PROXY_PORT } from '../types';
 import { NetworkConfig, ImageBuildConfig } from './squid-service';
@@ -62,7 +63,7 @@ export function buildCliProxyService(params: CliProxyServiceParams): CliProxyBui
   // so that gh CLI's GH_HOST=localhost:${difcProxyPort} matches the cert's SAN.
   const cliProxyService: any = {
     container_name: CLI_PROXY_CONTAINER_NAME,
-    user: `${getSafeHostUid()}:${getSafeHostGid()}`,
+    user: sidecarUser(config.dockerRootless, getSafeHostUid(), getSafeHostGid()),
     networks: {
       'awf-net': {
         ipv4_address: cliProxyIp,

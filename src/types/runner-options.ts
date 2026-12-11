@@ -17,4 +17,11 @@ export interface RunnerOptions {
    * @default 'ghcr.io/github/gh-aw-firewall/build-tools:latest'
    */
   sysrootImage?: string;
+
+  /**
+   * Set by AWF when `docker info` reports a rootless daemon. Sidecars that
+   * write runner-read artifacts then run as container root, which a rootless
+   * daemon maps to the runner itself.
+   */
+  dockerRootless?: boolean;
 }

@@ -47,6 +47,15 @@ describe('CLI proxy sidecar (external DIFC proxy)', () => {
         expect(proxy.network_mode).toBeUndefined();
       });
 
+      it('runs as container root with every capability dropped under a rootless daemon', () => {
+        const configWithCliProxy = { ...mockConfig, difcProxyHost: 'host.docker.internal:18443', dockerRootless: true };
+        const result = generateDockerCompose(configWithCliProxy, mockNetworkConfigWithCliProxy);
+        const proxy = result.services['cli-proxy'] as any;
+        expect(proxy.user).toBe('0:0');
+        expect(proxy.cap_drop).toEqual(['ALL']);
+        expect(proxy.security_opt).toContain('no-new-privileges:true');
+      });
+
       it('should not include cli-proxy-mcpg service (mcpg runs externally)', () => {
         const configWithCliProxy = { ...mockConfig, difcProxyHost: 'host.docker.internal:18443' };
         const result = generateDockerCompose(configWithCliProxy, mockNetworkConfigWithCliProxy);

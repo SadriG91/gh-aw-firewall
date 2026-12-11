@@ -42,6 +42,14 @@ describe('API proxy sidecar: service configuration', () => {
         expect((proxy.networks as any)['awf-net'].ipv4_address).toBe('172.30.0.30');
       });
 
+      it('runs as container root with every capability dropped under a rootless daemon', () => {
+        const configWithProxy = { ...mockConfig, enableApiProxy: true, openaiApiKey: 'sk-test-openai-key', dockerRootless: true };
+        const proxy = generateDockerCompose(configWithProxy, mockNetworkConfigWithProxy).services['api-proxy'] as any;
+        expect(proxy.user).toBe('0:0');
+        expect(proxy.cap_drop).toEqual(['ALL']);
+        expect(proxy.security_opt).toContain('no-new-privileges:true');
+      });
+
       it('binds only the primary proxy to the selected command and per-run observation environment', () => {
         const config = {
           ...mockConfig, agentCommand: 'copilot --model x', enableApiProxy: true, openaiApiKey: 'fixture',

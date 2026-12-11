@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { isRootlessDockerDaemon } from './docker-rootless';
 import { WrapperConfig, API_PROXY_PORTS } from './types';
 import { logger } from './logger';
 import { generateSquidConfig } from './squid-config';
@@ -119,6 +120,11 @@ async function initializeSslBump(config: WrapperConfig): Promise<SslConfig | und
  */
 export async function writeConfigs(config: WrapperConfig): Promise<void> {
   logger.debug('Writing configuration files...');
+
+  config.dockerRootless = await isRootlessDockerDaemon();
+  if (config.dockerRootless) {
+    logger.info('Rootless Docker daemon detected; AWF sidecars run as container root, which the daemon maps to this user');
+  }
 
   // Phase 1: Work-directory security hardening
   validateAndPrepareWorkDir(config);
