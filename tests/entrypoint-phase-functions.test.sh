@@ -1076,6 +1076,59 @@ else
   fail "run_agent_with_token_protection() does not repair gh-aw handoff permissions after failures and signals"
 fi
 
+run_capabilities_to_drop_fixture() {
+  local runner_uid="$1"
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  write_entrypoint_fixture "${tmp_dir}/entrypoint.sh"
+  (
+    . "${tmp_dir}/entrypoint.sh"
+    capsh() { printf 'Current: =ep\nBounding set =cap_chown,cap_kill,cap_sys_admin\n'; }
+    AWF_CHROOT_ENABLED=true
+    RUNNER_UID="${runner_uid}"
+    determine_capabilities_to_drop >/dev/null
+    printf '%s' "${CAPS_TO_DROP}"
+  )
+  local status=$?
+  rm -rf "${tmp_dir}"
+  return "${status}"
+}
+
+if [ "$(run_capabilities_to_drop_fixture 0)" = "cap_chown,cap_kill,cap_sys_admin" ]; then
+  pass "determine_capabilities_to_drop() drops the whole bounding set for a root agent"
+else
+  fail "determine_capabilities_to_drop() leaves capabilities in the bounding set for a root agent"
+fi
+
+if [ "$(run_capabilities_to_drop_fixture 1001)" = "cap_sys_chroot,cap_sys_admin" ]; then
+  pass "determine_capabilities_to_drop() keeps the chroot drop list for a non-root agent"
+else
+  fail "determine_capabilities_to_drop() changed the chroot drop list for a non-root agent"
+fi
+
+run_runner_identity_fixture() {
+  local rootless="$1"
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  write_entrypoint_fixture "${tmp_dir}/entrypoint.sh"
+  (
+    . "${tmp_dir}/entrypoint.sh"
+    id() { printf '1001\n'; }
+    AWF_USER_UID=1001 AWF_USER_GID=1001 AWF_DOCKER_ROOTLESS="${rootless}"
+    setup_user_identity >/dev/null
+    printf '%s:%s' "${RUNNER_UID}" "${RUNNER_GID}"
+  )
+  local status=$?
+  rm -rf "${tmp_dir}"
+  return "${status}"
+}
+
+if [ "$(run_runner_identity_fixture true)" = "0:0" ] && [ "$(run_runner_identity_fixture '')" = "1001:1001" ]; then
+  pass "setup_user_identity() makes container root the runner only under a rootless daemon"
+else
+  fail "setup_user_identity() picks the wrong runner identity for the daemon mode"
+fi
+
 echo ""
 echo "Results: ${PASS} passed, ${FAIL} failed"
 

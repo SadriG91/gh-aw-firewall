@@ -38,6 +38,10 @@ if [ -n "$CLAUDE_CODE_API_KEY_HELPER" ]; then
     SETTINGS_DIR="/host$HOME/.claude"
     local config_uid="${AWF_CHROOT_IDENTITY_UID:-${AWF_USER_UID:-1000}}"
     local config_gid="${AWF_CHROOT_IDENTITY_GID:-${AWF_USER_GID:-${config_uid}}}"
+    if [ "${RUNNER_UID}" = "0" ]; then
+      config_uid=0
+      config_gid=0
+    fi
   else
     LEGACY_CONFIG_FILE="$HOME/.claude.json"
     SETTINGS_DIR="$HOME/.claude"

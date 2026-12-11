@@ -34,7 +34,16 @@ determine_capabilities_to_drop() {
 #   is handled by the separate awf-iptables-init container)
 # - CAP_SYS_CHROOT is dropped when chroot mode is enabled (prevents user code from using chroot)
 # - CAP_SYS_ADMIN is dropped when chroot mode is enabled (was needed for mounting procfs)
-if [ "${AWF_CHROOT_ENABLED}" = "true" ]; then
+if [ "${AWF_CHROOT_ENABLED}" = "true" ] && [ "${RUNNER_UID}" = "0" ]; then
+  # A root agent would keep every capability left in the bounding set, so the
+  # whole set goes; with it empty, exec gives uid 0 no capabilities at all.
+  CAPS_TO_DROP="$(capsh --print | sed -n 's/^Bounding set =//p')"
+  if [ -z "${CAPS_TO_DROP}" ]; then
+    echo "[entrypoint][ERROR] Could not read the bounding set to drop for a root agent"
+    exit 1
+  fi
+  echo "[entrypoint] Chroot mode as container root - dropping the whole bounding set"
+elif [ "${AWF_CHROOT_ENABLED}" = "true" ]; then
   CAPS_TO_DROP="cap_sys_chroot,cap_sys_admin"
   echo "[entrypoint] Chroot mode enabled - dropping CAP_SYS_CHROOT and CAP_SYS_ADMIN"
 else
@@ -348,8 +357,8 @@ run_chroot_command() {
   # We use chown (not chmod a+rwX) to avoid making these dirs world-writable,
   # which would be a security risk on multi-user self-hosted runners.
   if [ -d /host/tmp/gh-aw ]; then
-    if chown -R "${HOST_UID}:${HOST_GID}" /host/tmp/gh-aw 2>/dev/null; then
-      echo "[entrypoint] Transferred /host/tmp/gh-aw ownership to chroot user (${HOST_UID}:${HOST_GID})"
+    if chown -R "${RUNNER_UID}:${RUNNER_GID}" /host/tmp/gh-aw 2>/dev/null; then
+      echo "[entrypoint] Transferred /host/tmp/gh-aw ownership to chroot user (${RUNNER_UID}:${RUNNER_GID})"
     else
       echo "[entrypoint][WARN] Failed to transfer /host/tmp/gh-aw ownership to chroot user"
     fi
@@ -358,8 +367,8 @@ run_chroot_command() {
   if [ -n "${GH_AW_SAFE_OUTPUTS:-}" ]; then
     _so_dir="/host$(dirname "$GH_AW_SAFE_OUTPUTS")"
     if [ -d "$_so_dir" ]; then
-      if chown -R "${HOST_UID}:${HOST_GID}" "$_so_dir" 2>/dev/null; then
-        echo "[entrypoint] Transferred $_so_dir ownership to chroot user (${HOST_UID}:${HOST_GID})"
+      if chown -R "${RUNNER_UID}:${RUNNER_GID}" "$_so_dir" 2>/dev/null; then
+        echo "[entrypoint] Transferred $_so_dir ownership to chroot user (${RUNNER_UID}:${RUNNER_GID})"
       else
         echo "[entrypoint][WARN] Failed to transfer $_so_dir ownership to chroot user"
       fi
@@ -377,10 +386,10 @@ run_chroot_command() {
   if [ -n "${AWF_GEMINI_ENABLED}" ]; then
     GEMINI_DIR="/host${HOME}/.gemini"
     mkdir -p "${GEMINI_DIR}" 2>/dev/null || true
-    if chown "${HOST_UID}:${HOST_GID}" "${GEMINI_DIR}" 2>/dev/null; then
-      echo "[entrypoint] Ensured ~/.gemini ownership for chroot user (${HOST_UID}:${HOST_GID})"
+    if chown "${RUNNER_UID}:${RUNNER_GID}" "${GEMINI_DIR}" 2>/dev/null; then
+      echo "[entrypoint] Ensured ~/.gemini ownership for chroot user (${RUNNER_UID}:${RUNNER_GID})"
     else
-      echo "[entrypoint][WARN] Could not set ~/.gemini ownership to chroot user (${HOST_UID}:${HOST_GID})"
+      echo "[entrypoint][WARN] Could not set ~/.gemini ownership to chroot user (${RUNNER_UID}:${RUNNER_GID})"
     fi
   fi
 
@@ -395,6 +404,17 @@ run_chroot_command() {
   LD_LIBRARY_PATH_CMD=""
   if [ -n "${BROWSER_LD_LIBRARY_PATH}" ]; then
     LD_LIBRARY_PATH_CMD="export LD_LIBRARY_PATH=${BROWSER_LD_LIBRARY_PATH}\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH};"
+  fi
+
+  # Container root owns what was staged here, so a root agent could rewrite the
+  # token library or key helper. Nothing writes to it after this point.
+  if [ "${RUNNER_UID}" = "0" ] && [ -d /host/run/awf-lib ]; then
+    if mount --bind /host/run/awf-lib /host/run/awf-lib && mount -o remount,ro,bind /host/run/awf-lib; then
+      echo "[entrypoint] Made /run/awf-lib read-only for the root agent"
+    else
+      echo "[entrypoint][ERROR] Could not make /run/awf-lib read-only for the root agent"
+      exit 1
+    fi
   fi
 
   check_host_runtime_ipc || exit 1

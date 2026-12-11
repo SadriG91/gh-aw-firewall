@@ -54,4 +54,13 @@ describe('buildApiProxyEnvironment', () => {
 
     expect(logger.warn).not.toHaveBeenCalled();
   });
+
+  it('tells the agent entrypoint about a rootless daemon', () => {
+    expect(run({ dockerRootless: true }).AWF_DOCKER_ROOTLESS).toBe('true');
+  });
+
+  it('leaves the rootless flag out for a rootful daemon', () => {
+    expect(run({ dockerRootless: false })).not.toHaveProperty('AWF_DOCKER_ROOTLESS');
+    expect(run()).not.toHaveProperty('AWF_DOCKER_ROOTLESS');
+  });
 });

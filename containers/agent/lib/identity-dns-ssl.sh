@@ -36,6 +36,18 @@ if [ "$HOST_GID" -eq 0 ]; then
   exit 1
 fi
 
+# The in-container identity that is the runner on the host. A rootless daemon
+# maps container root to the runner and the runner's own UID to a subordinate
+# ID, so there the agent runs as container root with an empty bounding set.
+if [ "${AWF_DOCKER_ROOTLESS:-}" = "true" ]; then
+  RUNNER_UID=0
+  RUNNER_GID=0
+  echo "[entrypoint] Rootless Docker daemon: the agent runs as container root, which is the runner on the host"
+else
+  RUNNER_UID=$HOST_UID
+  RUNNER_GID=$HOST_GID
+fi
+
 if [ "$CURRENT_UID" != "$HOST_UID" ] || [ "$CURRENT_GID" != "$HOST_GID" ]; then
   echo "[entrypoint] Adjusting awfuser UID:GID from $CURRENT_UID:$CURRENT_GID to $HOST_UID:$HOST_GID"
   

@@ -3,6 +3,7 @@ import * as yaml from 'js-yaml';
 // Keep only bounded control values; a safe-looking name alone does not make a value safe.
 const SAFE_COMPOSE_ENV_VALUES = new Map<string, readonly string[]>([
   ['AWF_CHROOT_ENABLED', ['true', 'false']],
+  ['AWF_DOCKER_ROOTLESS', ['true', 'false']],
   ['AWF_DOH_ENABLED', ['true', 'false']],
   ['AWF_SSL_BUMP_ENABLED', ['true', 'false']],
   ['OTEL_SDK_DISABLED', ['true', 'false']],

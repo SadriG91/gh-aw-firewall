@@ -57,6 +57,10 @@ setup_chroot_etc() {
   # This allows us to run as the same user inside the chroot
   HOST_USER_UID="${AWF_CHROOT_IDENTITY_UID:-${AWF_USER_UID:-1000}}"
   HOST_USER_GID="${AWF_CHROOT_IDENTITY_GID:-${AWF_USER_GID:-${HOST_USER_UID}}}"
+  if [ "${RUNNER_UID}" = "0" ]; then
+    HOST_USER_UID=0
+    HOST_USER_GID=0
+  fi
   HOST_USER=$(chroot /host getent passwd "${HOST_USER_UID}" 2>/dev/null | cut -d: -f1 || echo "")
   CAPSH_IDENTITY_ARGS=()
   CHROOT_HOME_OVERRIDE="${AWF_CHROOT_IDENTITY_HOME:-}"
@@ -172,6 +176,11 @@ setup_chroot_etc() {
   else
     CAPSH_IDENTITY_ARGS=("--user=${HOST_USER}")
     echo "[entrypoint] Running as host user: ${HOST_USER} (UID: ${HOST_USER_UID})"
+  fi
+
+  if [ "${RUNNER_UID}" = "0" ]; then
+    # Root keeps its inheritable set across exec, so clear it as well.
+    CAPSH_IDENTITY_ARGS=("--gid=0" "--uid=0" "--groups=0" "--inh=")
   fi
 
   if [ -z "${CHROOT_USER_OVERRIDE}" ] && [ -n "${HOST_USER}" ]; then

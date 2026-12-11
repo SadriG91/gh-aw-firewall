@@ -46,6 +46,9 @@ export function buildApiProxyEnvironment(params: ApiProxyEnvironmentParams): voi
   environment.AWF_WORKDIR = config.containerWorkDir || resolveAgentHome(config);
   environment.AWF_USER_UID = getSafeHostUid();
   environment.AWF_USER_GID = getSafeHostGid();
+  if (config.dockerRootless) {
+    environment.AWF_DOCKER_ROOTLESS = 'true';
+  }
 
   if (isNativeRootWithoutSudo()) {
     logger.warn(
